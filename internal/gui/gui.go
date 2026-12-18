@@ -99,6 +99,8 @@ type App struct {
 	preedit      paint.Preedit
 	imeArea      [5]int // last area sent to SDL_SetTextInputArea
 
+	pendingDrops []event // macOS sends the files the app is opened with before attaching
+
 	// --trace (trace.go).
 	trace      io.Writer
 	traceStart time.Time
