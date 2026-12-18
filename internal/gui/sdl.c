@@ -5,6 +5,15 @@
 
 
 
+#ifdef __APPLE__
+// num_lock_on keeps the keypad typing digits, as it always does on macOS.
+// SDL starts with NumLock off there, which hide_numpad (see ng_init) turns
+// into Home, End and the arrows.
+static void num_lock_on(void) {
+	SDL_SetModState(SDL_GetModState() | SDL_KMOD_NUM);
+}
+#endif
+
 void ng_flatten(const SDL_Event *e, ng_event *o) {
 	memset(o, 0, sizeof(*o));
 	o->type = e->type;
@@ -14,6 +23,10 @@ void ng_flatten(const SDL_Event *e, ng_event *o) {
 	switch (e->type) {
 	case SDL_EVENT_KEY_DOWN:
 	case SDL_EVENT_KEY_UP:
+#ifdef __APPLE__
+		if (e->key.scancode == SDL_SCANCODE_NUMLOCKCLEAR)
+			num_lock_on(); // SDL toggles NumLock at the keypad's Clear key
+#endif
 		o->key = e->key.key;
 		o->mod = e->key.mod;
 		// e->key.key does not include Shift (Shift+; is ';'). Ask the
@@ -52,10 +65,15 @@ void ng_flatten(const SDL_Event *e, ng_event *o) {
 		// than the SDL of Debian 13.
 		o->wheel_x = e->wheel.x;
 		o->wheel_y = e->wheel.y;
+#ifndef __APPLE__
+		// On macOS the deltas already follow the "Natural scrolling"
+		// setting, and FLIPPED only reports that it is on: undoing it
+		// would scroll against the user's choice.
 		if (e->wheel.direction == SDL_MOUSEWHEEL_FLIPPED) {
 			o->wheel_x = -o->wheel_x;
 			o->wheel_y = -o->wheel_y;
 		}
+#endif
 		break;
 	}
 }
@@ -139,6 +157,9 @@ bool ng_init(void) {
 	SDL_SetHint(SDL_HINT_KEYCODE_OPTIONS, "hide_numpad,french_numbers,latin_letters");
 	if (!SDL_Init(SDL_INIT_VIDEO))
 		return false;
+#ifdef __APPLE__
+	num_lock_on();
+#endif
 	ng_wake_type = SDL_RegisterEvents(1);
 	return ng_wake_type != 0;
 }
@@ -213,6 +234,9 @@ char *ng_clipboard_text(void) {
 // ng_set_icon sets the window icon from non-premultiplied RGBA pixels.
 // SDL copies them.
 bool ng_set_icon(SDL_Window *w, int width, int height, void *rgba) {
+#ifdef __APPLE__
+	return true; // SDL would replace the Dock icon of ng.app with this one
+#endif
 	SDL_Surface *s = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, rgba, width * 4);
 	if (!s) {
 		return false;

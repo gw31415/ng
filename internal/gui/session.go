@@ -85,6 +85,10 @@ func (a *App) attachDone(err error, at time.Time) {
 	}
 	a.attached = true
 	a.markAt(at, "attached")
+	for _, e := range a.pendingDrops {
+		a.handle(e)
+	}
+	a.pendingDrops = nil
 	if a.shown && (a.gridCols != a.scr.Width || a.gridRows != a.scr.Height) {
 		a.nv.TryResize(a.gridCols, a.gridRows)
 	}
